@@ -3,11 +3,11 @@ use shakmaty::Square;
 
 use crate::{
     app::coord::Coord,
+    settings::Settings,
     skin::Skin,
     state::{click_regions::ClickRegions, trainer_state::MoveFeedback},
     trainer::board::Board,
     ui::board::render::render_grid,
-    utils::flip_square_if_needed,
 };
 
 pub mod cell;
@@ -29,10 +29,7 @@ pub fn render(
     skin: &Skin,
     state: BoardState,
     regions: &mut ClickRegions,
+    settings: &Settings,
 ) {
-    let actual_square = state
-        .selected_square
-        .map(|s| flip_square_if_needed(s, board.is_flipped));
-
-    render_grid(area, frame, board, skin, state, actual_square, regions)
+    render_grid(area, frame, board, skin, state, regions, settings)
 }

@@ -14,10 +14,7 @@ use ratatui::{
 use crate::{
     app::App,
     state::click_regions::ClickRegions,
-    ui::board::{
-        self, BoardState,
-        render::{render_file_labels, render_rank_labels},
-    },
+    ui::board::{self, BoardState},
 };
 
 pub fn render_trainer_ui(
@@ -89,25 +86,15 @@ pub fn render_trainer_ui(
         move_feedback: app.trainer.state.move_feedback,
     };
 
-    board::render(frame, main, &app.trainer.board, skin, board_state, regions);
-    if app.settings.show_coords {
-        let rank_area = Rect {
-            x: main.left().saturating_sub(3),
-            y: main.y,
-            height: main.height,
-            width: 2,
-        };
-
-        let file_area = Rect {
-            x: main.x,
-            y: main.bottom().saturating_add(1),
-            height: 2,
-            width: main.width,
-        };
-
-        render_rank_labels(frame, rank_area, app.trainer.board.is_flipped);
-        render_file_labels(frame, file_area, app.trainer.board.is_flipped);
-    }
+    board::render(
+        frame,
+        main,
+        &app.trainer.board,
+        skin,
+        board_state,
+        regions,
+        &app.settings,
+    );
 
     sidebar::render(frame, sidebar_block.inner(side_area), &app.trainer, skin);
 
