@@ -6,9 +6,9 @@ use std::cmp;
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Rect, Spacing::Overlap},
+    layout::{Constraint, Flex, Layout, Rect, Spacing::Overlap},
     symbols::merge::MergeStrategy,
-    widgets::Block,
+    widgets::{Block, Borders},
 };
 
 use crate::{
@@ -42,12 +42,13 @@ pub fn render_trainer_ui(
     .spacing(Overlap(1))
     .areas(area);
 
-    let [left, right] = Layout::horizontal([Constraint::Length(40), Constraint::Min(1)])
-        .spacing(Overlap(1))
-        .areas(main);
+    let area_block = Block::bordered();
 
     let top_block = Block::bordered().merge_borders(MergeStrategy::Exact);
     let bottom_block = Block::bordered().merge_borders(MergeStrategy::Exact);
+    let sidebar_block = Block::default()
+        .borders(Borders::ALL & !Borders::RIGHT)
+        .merge_borders(MergeStrategy::Exact);
 
     panel::render_top(
         frame,
@@ -60,19 +61,10 @@ pub fn render_trainer_ui(
 
     let max_square_height = (main.height.saturating_sub(4)) / 8;
     let max_square_width = main.width.saturating_sub(28 + 5) / 8;
-    let board_block = Block::bordered().merge_borders(MergeStrategy::Exact);
-    let sidebar_block = Block::bordered().merge_borders(MergeStrategy::Exact);
-
-    let inner_board = board_block.inner(right);
-    let [_reserved_progress, main, _file_labels] = Layout::vertical([
-        Constraint::Length(2), // (Reserved) Progress gauge
-        Constraint::Min(1),    // Board + Instructions + Streak
-        Constraint::Length(2), // (Reserved) File labels
-    ])
-    .areas(inner_board);
 
     let cell_height = cmp::min(max_square_width * 2 / 5, max_square_height);
     let cell_width = cell_height * 5 / 2;
+
     let board_width = cell_width * 8;
     let side_width = main.width.saturating_sub(board_width + 5).clamp(28, 60);
 
@@ -80,7 +72,16 @@ pub fn render_trainer_ui(
         Constraint::Length(board_width + 5),
         Constraint::Length(side_width),
     ])
-    .areas(inner_board);
+    .flex(Flex::Center)
+    .spacing(Overlap(1))
+    .areas(main);
+
+    let [main, _file_area] = Layout::vertical([
+        Constraint::Length(cell_height * 8), // Board
+        Constraint::Length(2),               // (Reserved) File labels
+    ])
+    .flex(Flex::Center)
+    .areas(board_area);
 
     let board_state = BoardState {
         selected_square: app.trainer.ui.selected_square,
@@ -108,10 +109,10 @@ pub fn render_trainer_ui(
         render_file_labels(frame, file_area, app.trainer.board.is_flipped);
     }
 
-    sidebar::render(frame, sidebar_block.inner(left), &app.trainer, skin);
+    sidebar::render(frame, sidebar_block.inner(side_area), &app.trainer, skin);
 
+    frame.render_widget(area_block, area);
     frame.render_widget(top_block, top);
-    frame.render_widget(sidebar_block, left);
-    frame.render_widget(board_block, right);
+    frame.render_widget(sidebar_block, side_area);
     frame.render_widget(bottom_block, bottom);
 }
