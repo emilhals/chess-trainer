@@ -6,9 +6,9 @@ use std::cmp;
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Flex, Layout, Rect, Spacing::Overlap},
+    layout::{Constraint, Layout, Margin, Rect, Spacing::Overlap},
     symbols::merge::MergeStrategy,
-    widgets::{Block, Borders},
+    widgets::Block,
 };
 
 use crate::{
@@ -16,6 +16,18 @@ use crate::{
     state::click_regions::ClickRegions,
     ui::board::{self, BoardState},
 };
+
+const SIDEBAR_MIN: u16 = 28;
+const SIDEBAR_MAX: u16 = 60;
+/// Width of a square relative to its height (pieces are drawn 5:2).
+const SQUARE_RATIO_W: u16 = 5;
+const SQUARE_RATIO_H: u16 = 2;
+const BORDER: u16 = 1;
+const BOARD_PADDING: u16 = 1;
+/// Columns the board column loses to borders and padding.
+const BOARD_INSET_W: u16 = 2 * BORDER + 2 * BOARD_PADDING;
+/// Rows the board column loses to the top and bottom bar borders.
+const BOARD_INSET_H: u16 = 2 * BORDER;
 
 pub fn render_trainer_ui(
     app: &mut App,
@@ -43,9 +55,7 @@ pub fn render_trainer_ui(
 
     let top_block = Block::bordered().merge_borders(MergeStrategy::Exact);
     let bottom_block = Block::bordered().merge_borders(MergeStrategy::Exact);
-    let sidebar_block = Block::default()
-        .borders(Borders::ALL & !Borders::RIGHT)
-        .merge_borders(MergeStrategy::Exact);
+    let sidebar_block = Block::bordered().merge_borders(MergeStrategy::Exact);
 
     panel::render_top(
         frame,
@@ -56,29 +66,36 @@ pub fn render_trainer_ui(
     );
     panel::render_bottom(frame, bottom_block.inner(bottom));
 
-    let max_square_height = (main.height.saturating_sub(4)) / 8;
-    let max_square_width = main.width.saturating_sub(28 + 5) / 8;
+    // +1: the divider column is counted in both column widths.
+    let total_width = main.width + 1;
 
-    let cell_height = cmp::min(max_square_width * 2 / 5, max_square_height);
-    let cell_width = cell_height * 5 / 2;
+    let max_square_height = (main.height.saturating_sub(BOARD_INSET_H)) / 8;
+    let max_square_width = total_width.saturating_sub(SIDEBAR_MIN + BOARD_INSET_W) / 8;
+
+    let cell_height = cmp::min(
+        max_square_width * SQUARE_RATIO_H / SQUARE_RATIO_W,
+        max_square_height,
+    );
+    let cell_width = cell_height * SQUARE_RATIO_W / SQUARE_RATIO_H;
 
     let board_width = cell_width * 8;
-    let side_width = main.width.saturating_sub(board_width + 5).clamp(28, 60);
+    let board_height = cell_height * 8;
 
-    let [board_area, side_area] = Layout::horizontal([
-        Constraint::Length(board_width + 5),
-        Constraint::Length(side_width),
-    ])
-    .flex(Flex::Center)
-    .spacing(Overlap(1))
-    .areas(main);
+    let side_width = total_width
+        .saturating_sub(board_width + BOARD_INSET_W)
+        .clamp(SIDEBAR_MIN, SIDEBAR_MAX);
 
-    let [main, _file_area] = Layout::vertical([
-        Constraint::Length(cell_height * 8), // Board
-        Constraint::Length(2),               // (Reserved) File labels
-    ])
-    .flex(Flex::Center)
-    .areas(board_area);
+    let [board_column, side_area] =
+        Layout::horizontal([Constraint::Fill(1), Constraint::Length(side_width)])
+            .spacing(Overlap(1))
+            .areas(main);
+
+    let grid = board_column
+        .inner(Margin::new(BORDER + BOARD_PADDING, BORDER))
+        .centered(
+            Constraint::Length(board_width),
+            Constraint::Length(board_height),
+        );
 
     let board_state = BoardState {
         selected_square: app.trainer.ui.selected_square,
@@ -88,7 +105,7 @@ pub fn render_trainer_ui(
 
     board::render(
         frame,
-        main,
+        grid,
         &app.trainer.board,
         skin,
         board_state,
