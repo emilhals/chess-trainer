@@ -54,17 +54,22 @@ pub fn render_single_cell(
     // Where can the piece move?
     let is_cell_in_positions = legal_moves.contains(&current_rendering_coord);
 
-    if is_selected_cell
+    let is_highlighted = is_selected_cell
         || last_move_from == Some(current_rendering_square)
-        || last_move_to == Some(current_rendering_square) && !is_cell_in_positions
-    {
-        render_cell(frame, square, skin.last_move, None);
+        || last_move_to == Some(current_rendering_square) && !is_cell_in_positions;
+
+    // The color this cell is actually filled with
+    let background = if is_cursor_cell {
+        skin.cursor
+    } else if is_highlighted {
+        skin.last_move
     } else if is_cell_in_positions {
-        render_cell(frame, square, skin.legal_move, None);
+        skin.legal_move
     } else {
-        let cell = Block::default().bg(cell_color);
-        frame.render_widget(cell, square);
-    }
+        cell_color
+    };
+
+    render_cell(frame, square, background, None);
 
     let coord = Coord::new(i, j);
     let square_index = get_square_from_coord(coord, board.is_flipped);
