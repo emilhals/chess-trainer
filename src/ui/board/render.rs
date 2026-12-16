@@ -1,5 +1,3 @@
-use std::cmp;
-
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -25,17 +23,9 @@ pub(super) fn render_grid(
     state: BoardState,
     actual_square: Option<Square>,
     regions: &mut ClickRegions,
-) -> Rect {
-    let max_width = area.width / 8;
-    let max_height = area.height / 8;
-
-    let cell_height = cmp::min(max_width / 2, max_height);
-    let cell_width = cell_height * 5 / 2;
-
-    let centered_area = area.centered(
-        Constraint::Length(cell_width * 8),
-        Constraint::Length(cell_height * 8),
-    );
+) {
+    let cell_height = area.height / 8;
+    let cell_width = area.width / 8;
 
     let col_constraints = (0..8).map(|_| Constraint::Length(cell_width));
     let row_constraints = (0..8).map(|_| Constraint::Length(cell_height));
@@ -43,7 +33,7 @@ pub(super) fn render_grid(
     let horizontal = Layout::horizontal(col_constraints);
     let vertical = Layout::vertical(row_constraints);
 
-    let cells = centered_area
+    let cells = area
         .layout_vec(&vertical)
         .into_iter()
         .flat_map(|row| row.layout_vec(&horizontal));
@@ -69,8 +59,6 @@ pub(super) fn render_grid(
         regions.push(cell, ClickTarget::Square(Coord::new(i, j)));
         render_single_cell(frame, &ctx, skin, state);
     }
-
-    centered_area
 }
 
 pub fn render_rank_labels(frame: &mut Frame, area: Rect, is_flipped: bool) {

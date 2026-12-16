@@ -2,6 +2,8 @@ pub mod panel;
 pub mod progress;
 pub mod sidebar;
 
+use std::cmp;
+
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect, Spacing::Overlap},
@@ -56,6 +58,8 @@ pub fn render_trainer_ui(
     );
     panel::render_bottom(frame, bottom_block.inner(bottom));
 
+    let max_square_height = (main.height.saturating_sub(4)) / 8;
+    let max_square_width = main.width.saturating_sub(28 + 5) / 8;
     let board_block = Block::bordered().merge_borders(MergeStrategy::Exact);
     let sidebar_block = Block::bordered().merge_borders(MergeStrategy::Exact);
 
@@ -67,26 +71,37 @@ pub fn render_trainer_ui(
     ])
     .areas(inner_board);
 
+    let cell_height = cmp::min(max_square_width * 2 / 5, max_square_height);
+    let cell_width = cell_height * 5 / 2;
+    let board_width = cell_width * 8;
+    let side_width = main.width.saturating_sub(board_width + 5).clamp(28, 60);
+
+    let [board_area, side_area] = Layout::horizontal([
+        Constraint::Length(board_width + 5),
+        Constraint::Length(side_width),
+    ])
+    .areas(inner_board);
+
     let board_state = BoardState {
         selected_square: app.trainer.ui.selected_square,
         cursor_coords: app.trainer.ui.cursor_coords,
         move_feedback: app.trainer.state.move_feedback,
     };
-    let grid_area = board::render(frame, main, &app.trainer.board, skin, board_state, regions);
 
+    board::render(frame, main, &app.trainer.board, skin, board_state, regions);
     if app.settings.show_coords {
         let rank_area = Rect {
-            x: grid_area.left().saturating_sub(3),
-            y: grid_area.y,
-            height: grid_area.height,
+            x: main.left().saturating_sub(3),
+            y: main.y,
+            height: main.height,
             width: 2,
         };
 
         let file_area = Rect {
-            x: grid_area.x,
-            y: grid_area.bottom().saturating_add(1),
+            x: main.x,
+            y: main.bottom().saturating_add(1),
             height: 2,
-            width: grid_area.width,
+            width: main.width,
         };
 
         render_rank_labels(frame, rank_area, app.trainer.board.is_flipped);
