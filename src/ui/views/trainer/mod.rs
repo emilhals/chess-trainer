@@ -2,21 +2,32 @@ pub mod panel;
 pub mod progress;
 pub mod sidebar;
 
+use std::cmp;
+
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Rect, Spacing::Overlap},
+    layout::{Constraint, Layout, Margin, Rect, Spacing::Overlap},
     symbols::merge::MergeStrategy,
-    widgets::Block,
+    widgets::{Block, Padding},
 };
 
 use crate::{
     app::App,
     state::click_regions::ClickRegions,
-    ui::board::{
-        self, BoardState,
-        render::{render_file_labels, render_rank_labels},
-    },
+    ui::board::{self, BoardState},
 };
+
+const SIDEBAR_MIN: u16 = 22;
+const SIDEBAR_MAX: u16 = 60;
+/// Width of a square relative to its height (pieces are drawn 5:2).
+const SQUARE_RATIO_W: u16 = 5;
+const SQUARE_RATIO_H: u16 = 2;
+const BORDER: u16 = 1;
+const BOARD_PADDING: u16 = 1;
+/// Columns the board column loses to borders and padding.
+const BOARD_INSET_W: u16 = 2 * BORDER + 2 * BOARD_PADDING;
+/// Rows the board column loses to the top and bottom bar borders.
+const BOARD_INSET_H: u16 = 2 * BORDER;
 
 pub fn render_trainer_ui(
     app: &mut App,
@@ -40,12 +51,13 @@ pub fn render_trainer_ui(
     .spacing(Overlap(1))
     .areas(area);
 
-    let [left, right] = Layout::horizontal([Constraint::Length(40), Constraint::Min(1)])
-        .spacing(Overlap(1))
-        .areas(main);
+    let area_block = Block::bordered();
 
     let top_block = Block::bordered().merge_borders(MergeStrategy::Exact);
     let bottom_block = Block::bordered().merge_borders(MergeStrategy::Exact);
+    let sidebar_block = Block::bordered()
+        .padding(Padding::horizontal(1))
+        .merge_borders(MergeStrategy::Exact);
 
     panel::render_top(
         frame,
@@ -56,47 +68,57 @@ pub fn render_trainer_ui(
     );
     panel::render_bottom(frame, bottom_block.inner(bottom));
 
-    let board_block = Block::bordered().merge_borders(MergeStrategy::Exact);
-    let sidebar_block = Block::bordered().merge_borders(MergeStrategy::Exact);
+    // +1: the divider column is counted in both column widths.
+    let total_width = main.width + 1;
 
-    let inner_board = board_block.inner(right);
-    let [_reserved_progress, main, _file_labels] = Layout::vertical([
-        Constraint::Length(2), // (Reserved) Progress gauge
-        Constraint::Min(1),    // Board + Instructions + Streak
-        Constraint::Length(2), // (Reserved) File labels
-    ])
-    .areas(inner_board);
+    let max_square_height = (main.height.saturating_sub(BOARD_INSET_H)) / 8;
+    let max_square_width = total_width.saturating_sub(SIDEBAR_MIN + BOARD_INSET_W) / 8;
+
+    let cell_height = cmp::min(
+        max_square_width * SQUARE_RATIO_H / SQUARE_RATIO_W,
+        max_square_height,
+    );
+    let cell_width = cell_height * SQUARE_RATIO_W / SQUARE_RATIO_H;
+
+    let board_width = cell_width * 8;
+    let board_height = cell_height * 8;
+
+    let side_width = total_width
+        .saturating_sub(board_width + BOARD_INSET_W)
+        .clamp(SIDEBAR_MIN, SIDEBAR_MAX);
+
+    let [board_column, side_area] =
+        Layout::horizontal([Constraint::Fill(1), Constraint::Length(side_width)])
+            .spacing(Overlap(1))
+            .areas(main);
+
+    let grid = board_column
+        .inner(Margin::new(BORDER + BOARD_PADDING, BORDER))
+        .centered(
+            Constraint::Length(board_width),
+            Constraint::Length(board_height),
+        );
 
     let board_state = BoardState {
         selected_square: app.trainer.ui.selected_square,
         cursor_coords: app.trainer.ui.cursor_coords,
         move_feedback: app.trainer.state.move_feedback,
     };
-    let grid_area = board::render(frame, main, &app.trainer.board, skin, board_state, regions);
 
-    if app.settings.show_coords {
-        let rank_area = Rect {
-            x: grid_area.left().saturating_sub(3),
-            y: grid_area.y,
-            height: grid_area.height,
-            width: 2,
-        };
+    board::render(
+        frame,
+        grid,
+        &app.trainer.board,
+        skin,
+        board_state,
+        regions,
+        &app.settings,
+    );
 
-        let file_area = Rect {
-            x: grid_area.x,
-            y: grid_area.bottom().saturating_add(1),
-            height: 2,
-            width: grid_area.width,
-        };
+    sidebar::render(frame, sidebar_block.inner(side_area), &app.trainer, skin);
 
-        render_rank_labels(frame, rank_area, app.trainer.board.is_flipped);
-        render_file_labels(frame, file_area, app.trainer.board.is_flipped);
-    }
-
-    sidebar::render(frame, sidebar_block.inner(left), &app.trainer, skin);
-
+    frame.render_widget(area_block, area);
     frame.render_widget(top_block, top);
-    frame.render_widget(sidebar_block, left);
-    frame.render_widget(board_block, right);
+    frame.render_widget(sidebar_block, side_area);
     frame.render_widget(bottom_block, bottom);
 }
