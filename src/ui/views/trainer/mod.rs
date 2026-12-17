@@ -8,7 +8,7 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Margin, Rect, Spacing::Overlap},
     symbols::merge::MergeStrategy,
-    widgets::Block,
+    widgets::{Block, Padding},
 };
 
 use crate::{
@@ -17,7 +17,7 @@ use crate::{
     ui::board::{self, BoardState},
 };
 
-const SIDEBAR_MIN: u16 = 28;
+const SIDEBAR_MIN: u16 = 22;
 const SIDEBAR_MAX: u16 = 60;
 /// Width of a square relative to its height (pieces are drawn 5:2).
 const SQUARE_RATIO_W: u16 = 5;
@@ -55,7 +55,9 @@ pub fn render_trainer_ui(
 
     let top_block = Block::bordered().merge_borders(MergeStrategy::Exact);
     let bottom_block = Block::bordered().merge_borders(MergeStrategy::Exact);
-    let sidebar_block = Block::bordered().merge_borders(MergeStrategy::Exact);
+    let sidebar_block = Block::bordered()
+        .padding(Padding::horizontal(1))
+        .merge_borders(MergeStrategy::Exact);
 
     panel::render_top(
         frame,
