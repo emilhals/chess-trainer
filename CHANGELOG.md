@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0](https://github.com/emilhals/chess-trainer/compare/chess-trainer-v0.10.0...chess-trainer-v0.11.0) - 2026-12-17
+
+### Added
+
+- *(board)* draw coordinates inside edge squares
+- *(layout)* move sidebar to the right and size board to fit
+
+### Fixed
+
+- *(ui)* add padding to sidebar
+- *(ui)* fill board column and merge sidebar border into frame
+- *(board)* size grid from a single 5:2 cell calculation
+
+### Other
+
+- *(board)* compute cell background once
+- add web/dist and *.log to .gitignore
+
 ## [0.10.0](https://github.com/emilhals/chess-trainer/compare/chess-trainer-v0.9.1...chess-trainer-v0.10.0) - 2026-11-27
 
 ### Added
