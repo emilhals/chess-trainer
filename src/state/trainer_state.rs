@@ -1,7 +1,7 @@
 use std::fmt;
 use web_time::Instant;
 
-use shakmaty::Color;
+use shakmaty::{Color, san::SanPlus};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TrainerMode {
@@ -80,10 +80,14 @@ impl TrainerModeState {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum MoveFeedback {
-    Correct,
-    Incorrect,
+    Correct(SanPlus),
+    Incorrect(SanPlus),
+    BotReplied {
+        player: Option<SanPlus>,
+        bot: SanPlus,
+    },
 }
 
 #[derive(Default)]
@@ -99,7 +103,6 @@ pub struct TrainerState {
     ///
     /// Stays `true` until the next line starts.
     pub correct_move: Option<bool>,
-    pub validate_move_response: Option<String>,
 
     /// Feedback on the player's most recent move.
     ///
@@ -131,7 +134,6 @@ impl Clone for TrainerState {
             current_instruction_index: self.current_instruction_index,
 
             correct_move: self.correct_move,
-            validate_move_response: self.validate_move_response.clone(),
             made_wrong_move: false,
 
             move_feedback: None,
@@ -152,10 +154,12 @@ impl TrainerState {
         self.current_instruction_index = 0;
         self.current_move_index = 0;
         self.bot_should_move = false;
+        self.move_feedback = None;
     }
 
     pub fn reset(&mut self) {
         self.current_line_index = 0;
+        self.move_feedback = None;
         self.reset_line_progress();
     }
 

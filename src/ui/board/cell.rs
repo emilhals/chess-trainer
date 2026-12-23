@@ -2,7 +2,7 @@ use ratatui::{
     Frame,
     layout::Rect,
     style::{Color, Modifier, Style, Stylize},
-    text::{Line, Span},
+    text::Line,
     widgets::Block,
 };
 use shakmaty::Square;
@@ -11,7 +11,6 @@ use crate::{
     app::coord::Coord,
     settings::Settings,
     skin::Skin,
-    state::trainer_state::MoveFeedback,
     trainer::ui::CellRenderContext,
     ui::board::{
         BoardState,
@@ -25,7 +24,7 @@ pub fn render_single_cell(
     frame: &mut Frame<'_>,
     ctx: &CellRenderContext<'_>,
     skin: &Skin,
-    board_state: BoardState,
+    board_state: &BoardState,
     settings: &Settings,
 ) {
     let CellRenderContext {
