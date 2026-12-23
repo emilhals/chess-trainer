@@ -21,7 +21,7 @@ pub struct Line {
 impl Line {
     pub fn player_progress(&self, player: Color, move_index: usize) -> (usize, usize) {
         let (completed, total) = match player {
-            Color::White => ((move_index + 1) / 2, (self.len() + 1) / 2),
+            Color::White => (move_index.div_ceil(2), self.len().div_ceil(2)),
             Color::Black => (move_index / 2, self.len() / 2),
         };
 

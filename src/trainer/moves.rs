@@ -114,11 +114,7 @@ impl Trainer {
 
         let correct_move = line.move_uci(self.state.current_move_index);
 
-        if correct_move == move_uci {
-            true
-        } else {
-            false
-        }
+        correct_move == move_uci
     }
 
     /// Places cursor to the correct next move

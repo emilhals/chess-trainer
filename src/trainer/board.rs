@@ -134,9 +134,8 @@ impl Board {
     pub fn uci_to_san(&self, uci_str: &str) -> Option<String> {
         let uci: UciMove = uci_str.parse().ok()?;
 
-        let Some(pos) = self.current_position() else {
-            return None;
-        };
+        let pos = self.current_position()?;
+
         let m = uci.to_move(pos).ok()?;
         let san = SanPlus::from_move(pos.clone(), m);
 

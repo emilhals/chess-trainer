@@ -87,7 +87,7 @@ fn render_drill(frame: &mut Frame, area: Rect, trainer: &Trainer) {
     let current_move_index = trainer.state.current_move_index;
 
     for (i, chunk) in line.san_moves().chunks(2).enumerate() {
-        if i >= current_move_index / 2 + 1 {
+        if i > current_move_index / 2 {
             break;
         }
 
