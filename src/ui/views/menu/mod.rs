@@ -1,5 +1,5 @@
 pub mod mode_selector;
-pub mod opening_card;
+pub mod openings;
 
 use ratatui::{
     Frame,
@@ -19,7 +19,7 @@ use crate::{
     ui::{
         views::menu::{
             mode_selector::render_mode_selector,
-            opening_card::{CardState, render_opening_card},
+            openings::{CardState, render_opening_card},
         },
         widgets::divider::render_divider,
         widgets::kbd::Kbd,
