@@ -1,5 +1,4 @@
 pub mod panel;
-pub mod progress;
 pub mod sidebar;
 
 use std::cmp;
@@ -102,7 +101,7 @@ pub fn render_trainer_ui(
     let board_state = BoardState {
         selected_square: app.trainer.ui.selected_square,
         cursor_coords: app.trainer.ui.cursor_coords,
-        move_feedback: app.trainer.state.move_feedback,
+        move_feedback: app.trainer.state.move_feedback.clone(),
     };
 
     board::render(
@@ -110,7 +109,7 @@ pub fn render_trainer_ui(
         grid,
         &app.trainer.board,
         skin,
-        board_state,
+        &board_state,
         regions,
         &app.settings,
     );

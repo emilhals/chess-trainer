@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fs::File, io::BufReader};
 
 use serde::{Deserialize, Serialize};
-use shakmaty::Color;
+use shakmaty::{Chess, Color, san::SanPlus, uci::UciMove};
 
 use crate::app::AppResult;
 
@@ -18,18 +18,39 @@ pub struct Line {
     pub instructions: Vec<Instruction>,
 }
 
-#[allow(dead_code)]
 impl Line {
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
+    pub fn player_progress(&self, player: Color, move_index: usize) -> (usize, usize) {
+        let (completed, total) = match player {
+            Color::White => (move_index.div_ceil(2), self.len().div_ceil(2)),
+            Color::Black => (move_index / 2, self.len() / 2),
+        };
+
+        (completed, total)
     }
 
-    /// Returns amount of moves in line.
+    pub fn san_moves(&self) -> Vec<String> {
+        let mut pos = Chess::default();
+        let mut san_moves = Vec::new();
+
+        for uci_str in &self.moves {
+            let Ok(uci) = uci_str.parse::<UciMove>() else {
+                break;
+            };
+            let Ok(m) = uci.to_move(&pos) else { break };
+            san_moves.push(SanPlus::from_move_and_play_unchecked(&mut pos, m).to_string());
+        }
+
+        san_moves
+    }
+
     pub fn len(&self) -> usize {
         self.moves.len()
     }
 
-    /// Returns true if the line is completed.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     pub fn is_completed(&self, move_index: usize) -> bool {
         move_index >= self.moves.len()
     }

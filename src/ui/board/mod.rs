@@ -15,7 +15,7 @@ pub mod helper;
 pub mod pieces;
 pub mod render;
 
-#[derive(Debug, Copy, Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct BoardState {
     pub selected_square: Option<Square>,
     pub cursor_coords: Coord,
@@ -27,7 +27,7 @@ pub fn render(
     area: Rect,
     board: &Board,
     skin: &Skin,
-    state: BoardState,
+    state: &BoardState,
     regions: &mut ClickRegions,
     settings: &Settings,
 ) {

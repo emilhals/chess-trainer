@@ -17,7 +17,7 @@ pub(super) fn render_grid(
     frame: &mut Frame<'_>,
     board: &Board,
     skin: &Skin,
-    state: BoardState,
+    state: &BoardState,
     regions: &mut ClickRegions,
     settings: &Settings,
 ) {

@@ -2,7 +2,7 @@ use ratatui::{
     Frame,
     layout::Rect,
     style::{Color, Modifier, Style, Stylize},
-    text::{Line, Span},
+    text::Line,
     widgets::Block,
 };
 use shakmaty::Square;
@@ -11,7 +11,6 @@ use crate::{
     app::coord::Coord,
     settings::Settings,
     skin::Skin,
-    state::trainer_state::MoveFeedback,
     trainer::ui::CellRenderContext,
     ui::board::{
         BoardState,
@@ -25,7 +24,7 @@ pub fn render_single_cell(
     frame: &mut Frame<'_>,
     ctx: &CellRenderContext<'_>,
     skin: &Skin,
-    board_state: BoardState,
+    board_state: &BoardState,
     settings: &Settings,
 ) {
     let CellRenderContext {
@@ -103,12 +102,6 @@ pub fn render_single_cell(
             skin,
         );
     }
-
-    if last_move_to == Some(current_rendering_square)
-        && let Some(marker) = board_state.move_feedback
-    {
-        render_marker(frame, square, marker, skin);
-    }
 }
 
 // Renders a single board cell as a colored 'Block' with optional style modifier
@@ -118,31 +111,6 @@ fn render_cell(frame: &mut Frame, square: Rect, color: Color, modifier: Option<M
         cell = cell.add_modifier(modifier);
     }
     frame.render_widget(cell, square);
-}
-
-fn render_marker(frame: &mut Frame, area: Rect, feedback: MoveFeedback, skin: &Skin) {
-    const BADGE_WIDTH: u16 = 3;
-    const PADDING: u16 = 1;
-
-    if area.width < BADGE_WIDTH + PADDING || area.height == 0 {
-        return;
-    }
-
-    let (symbol, background) = match feedback {
-        MoveFeedback::Correct => ("✓", skin.feedback_correct),
-        MoveFeedback::Incorrect => ("✕", skin.feedback_incorrect),
-    };
-
-    let badge = Rect {
-        x: area.right() - BADGE_WIDTH - PADDING,
-        y: area.y,
-        width: BADGE_WIDTH,
-        height: 1,
-    };
-
-    let style = Style::default().fg(Color::White).bg(background);
-
-    frame.render_widget(Span::styled(format!(" {symbol} "), style), badge);
 }
 
 fn render_cell_labels(

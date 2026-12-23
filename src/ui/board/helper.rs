@@ -64,12 +64,13 @@ pub fn legal_moves(board: &Board, actual_square: Option<Square>) -> Vec<Coord> {
     };
 
     let selected_piece_color = board.get_piece_color_at_square(&square);
+    let side = board.side_to_move();
 
     if let Some(color) = selected_piece_color
-        && color == board.player_turn
+        && color == side
     {
         let mut legal_moves: Vec<Coord> = board
-            .get_legal_moves(&square)
+            .legal_moves(&square)
             .iter()
             .map(|&s| Coord::from(s))
             .collect();

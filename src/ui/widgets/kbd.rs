@@ -1,14 +1,16 @@
 use derive_setters::Setters;
 use ratatui::{
+    Frame,
     buffer::Buffer,
-    layout::Rect,
+    layout::{Constraint, Layout, Rect},
     style::{Color, Style},
-    text::{Line, Span, Text},
+    text::{Line, Span},
     widgets::{Block, Clear, Paragraph, Widget},
 };
 use unicode_width::UnicodeWidthStr;
 
 #[derive(Debug, Default, Setters)]
+#[setters(into)]
 pub struct Kbd {
     key: String,
     content: String,
@@ -39,9 +41,19 @@ impl Widget for Kbd {
             Span::styled(self.content, Style::default().fg(Color::Gray)),
         ]);
 
-        let text = Text::from(lines);
-
         let block = Block::new();
-        Paragraph::new(text).block(block).render(area, buf);
+        Paragraph::new(lines).block(block).render(area, buf);
+    }
+}
+
+pub fn render_kbds(frame: &mut Frame, area: Rect, kbds: Vec<Kbd>) {
+    let constraints = kbds
+        .iter()
+        .map(|kbd| Constraint::Length(kbd.desired_width()));
+
+    let kbd_area = Layout::horizontal(constraints).spacing(2).split(area);
+
+    for (i, kbd) in kbds.into_iter().enumerate() {
+        frame.render_widget(kbd, kbd_area[i]);
     }
 }
