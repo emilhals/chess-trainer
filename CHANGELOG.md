@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0](https://github.com/emilhals/chess-trainer/compare/chess-trainer-v0.11.0...chess-trainer-v0.12.0) - 2026-12-23
+
+### Added
+
+- *(ui)* render move tracking, move feedback and progress bar in sidebar
+- *(widgets)* add helper function for rendering group of Kbds
+- *(trainer)* accept data in MoveFeedback enum
+
+### Fixed
+
+- *(trainer)* fix the problem with movement as Black player
+- *(ui)* remove cell marker
+
+### Other
+
+- run clippy
+
 ## [0.11.0](https://github.com/emilhals/chess-trainer/compare/chess-trainer-v0.10.0...chess-trainer-v0.11.0) - 2026-12-17
 
 ### Added
