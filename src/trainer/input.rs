@@ -23,17 +23,15 @@ impl Trainer {
 
     pub fn select_cell(&mut self) {
         let square: Square = self.ui.cursor_coords.into();
-        let square: Square = Coord::from(square).into();
 
         let actual_square = flip_square_if_needed(square, self.board.is_flipped);
-
-        let legal_moves = self.board.get_legal_moves(&actual_square);
+        let legal_moves = self.board.legal_moves(&actual_square);
 
         if legal_moves.is_empty() {
             return;
         }
 
-        self.ui.selected_square = Some(square);
+        self.ui.selected_square = Some(actual_square);
         self.ui.old_cursor_coords = Some(self.ui.cursor_coords);
     }
 
@@ -44,19 +42,18 @@ impl Trainer {
 
         let cursor_square = self.ui.cursor_coords.into();
 
-        let actual_selected_coords = flip_square_if_needed(selected_square, self.board.is_flipped);
         let actual_cursor_coords = flip_square_if_needed(cursor_square, self.board.is_flipped);
 
-        if actual_cursor_coords == actual_selected_coords {
+        if actual_cursor_coords == selected_square {
             return;
         }
 
-        let legal_moves = self.board.get_legal_moves(&actual_selected_coords);
+        let legal_moves = self.board.legal_moves(&selected_square);
 
         if !legal_moves.contains(&actual_cursor_coords) {
             let piece_at_destination = self.board.get_piece_color_at_square(&actual_cursor_coords);
 
-            if piece_at_destination == Some(self.player_turn) {
+            if piece_at_destination == Some(self.board.side_to_move()) {
                 self.select_cell();
             } else {
                 self.ui.unselect_cell();
@@ -64,7 +61,7 @@ impl Trainer {
             return;
         }
 
-        self.try_move(actual_selected_coords, actual_cursor_coords, settings);
+        self.try_move(selected_square, actual_cursor_coords, settings);
 
         self.ui.unselect_cell();
     }

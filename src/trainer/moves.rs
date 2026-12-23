@@ -1,7 +1,7 @@
 use std::str::FromStr;
 use web_time::{Duration, Instant};
 
-use shakmaty::{Square, uci::UciMove};
+use shakmaty::{Square, san::SanPlus, uci::UciMove};
 
 use crate::{
     settings::Settings,
@@ -12,37 +12,37 @@ use crate::{
 
 impl Trainer {
     pub fn try_move(&mut self, from: Square, to: Square, settings: &Settings) {
+        let current_position = self.board.position_ref().clone();
         if let Some(executed_move) = self.board.execute_move(from, to) {
             let move_uci = executed_move
                 .to_uci(shakmaty::CastlingMode::Standard)
                 .to_string();
 
-            let (correct_move, response) = self.validate_move(move_uci);
+            let is_correct_move = self.validate_move(&move_uci);
+            let move_san = SanPlus::from_move(current_position, executed_move);
 
-            if correct_move {
+            if is_correct_move {
                 self.state.bot_move_at =
                     Some(Instant::now() + Duration::from_millis(settings.bot_move_delay));
 
-                self.state.move_feedback = Some(MoveFeedback::Correct);
+                self.state.move_feedback = Some(MoveFeedback::Correct(move_san));
 
                 self.state.current_move_index += 1;
 
                 if !self.is_completed() {
                     self.state.bot_should_move = true;
-                }
-
-                // In Drill mode, we go automatically to the next line
-                if self.is_completed() && self.state.mode.selected_mode == TrainerMode::Drill {
-                    self.state.next_line_at =
-                        Some(Instant::now() + Duration::from_millis(settings.bot_move_delay));
+                } else {
+                    if self.state.mode.selected_mode == TrainerMode::Drill {
+                        self.state.next_line_at =
+                            Some(Instant::now() + Duration::from_millis(settings.bot_move_delay));
+                    }
                 }
             } else {
                 self.state.bot_should_move = false;
                 self.state.made_wrong_move = true;
+                self.state.wrong_moves += 1;
 
-                self.state.move_feedback = Some(MoveFeedback::Incorrect);
-
-                self.state.validate_move_response = response;
+                self.state.move_feedback = Some(MoveFeedback::Incorrect(move_san));
 
                 self.state.undo_move_at =
                     Some(Instant::now() + Duration::from_millis(settings.undo_move_delay));
@@ -66,12 +66,30 @@ impl Trainer {
             return false;
         };
 
-        let bot_actual_move = uci_move.to_move(&current_position).unwrap();
+        let bot_actual_move = match uci_move.to_move(&current_position) {
+            Ok(m) => m,
+            Err(e) => {
+                log::error!("failed to move bot: {e}");
+                return false;
+            }
+        };
 
-        let Some(_executed_move) = self
+        if let Some(executed_move) = self
             .board
             .execute_move(bot_actual_move.from().unwrap(), bot_actual_move.to())
-        else {
+        {
+            let player_move = self
+                .state
+                .current_move_index
+                .checked_sub(1)
+                .and_then(|index| self.board.move_to_sanplus(index));
+
+            let move_san = SanPlus::from_move(current_position, executed_move);
+            self.state.move_feedback = Some(MoveFeedback::BotReplied {
+                player: player_move,
+                bot: move_san,
+            });
+        } else {
             return false;
         };
 
@@ -89,17 +107,17 @@ impl Trainer {
         true
     }
 
-    pub fn validate_move(&self, move_uci: String) -> (bool, Option<String>) {
+    pub fn validate_move(&self, move_uci: &str) -> bool {
         let Some(line) = self.current_line() else {
-            return (false, None);
+            return false;
         };
 
         let correct_move = line.move_uci(self.state.current_move_index);
 
         if correct_move == move_uci {
-            (true, None)
+            true
         } else {
-            (false, Some("Wrong move!".to_string()))
+            false
         }
     }
 
@@ -133,7 +151,6 @@ impl Trainer {
 
         if self.board.execute_move(from, to).is_some() {
             self.state.bot_move_at = Some(Instant::now() + Duration::from_millis(bot_move_delay));
-
             self.state.current_move_index += 1;
 
             if !self.is_completed() {

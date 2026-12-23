@@ -1,4 +1,8 @@
-use shakmaty::{Chess, Color, Move, Piece, Position, Role, Square, san::San};
+use shakmaty::{
+    Chess, Color, Move, Position, Role, Square,
+    san::{San, SanPlus},
+    uci::UciMove,
+};
 
 pub struct Board {
     // History of player moves
@@ -6,12 +10,8 @@ pub struct Board {
     /// Historic of the past gameboards states.
     /// The last position is the current position.
     pub position_history: Vec<Chess>,
-    // Stores captured pieces
-    pub taken_pieces: Vec<Piece>,
     // Track if the board is currently flipped
     pub is_flipped: bool,
-    /// Current position index in history when navigating. None means viewing the latest position.
-    pub history_position_index: Option<usize>,
     pub player_turn: Color,
 }
 
@@ -20,21 +20,17 @@ impl Default for Board {
         Self {
             move_history: Vec::new(),
             position_history: vec![Chess::default()],
-            taken_pieces: Vec::new(),
             is_flipped: false,
-            history_position_index: None,
             player_turn: Color::White,
         }
     }
 }
 
-#[allow(dead_code)]
 impl Board {
     pub fn reset(&mut self) {
         self.position_history = vec![Chess::default()];
         self.move_history = Vec::new();
         self.is_flipped = false;
-        self.history_position_index = None;
     }
 
     pub fn position_ref(&self) -> &Chess {
@@ -43,9 +39,23 @@ impl Board {
         })
     }
 
-    pub fn undo_move(&mut self) {
-        self.position_history.pop();
-        self.move_history.pop();
+    /// Gets a read-only reference to the current position, or None if history is empty
+    /// If navigating history, returns the position at history_position_index.
+    pub fn current_position(&self) -> Option<&Chess> {
+        self.position_history.last()
+    }
+
+    /// The side to move in the currently viewed position.
+    /// Follows `history_position_index` when navigating history.
+    pub fn side_to_move(&self) -> Color {
+        self.position_ref().turn()
+    }
+
+    pub fn switch_player_turn(&mut self) {
+        match self.player_turn {
+            Color::White => self.player_turn = Color::Black,
+            Color::Black => self.player_turn = Color::White,
+        }
     }
 
     pub fn execute_move(&mut self, from: Square, to: Square) -> Option<Move> {
@@ -58,45 +68,27 @@ impl Board {
             .iter()
             .find(|m| m.from() == Some(from) && m.to() == to);
 
-        if let Some(shakmaty_move) = matching_move {
-            match *shakmaty_move {
-                Move::Normal { .. } => {
-                    if let Some(captured_piece) = chess.board().piece_at(shakmaty_move.to()) {
-                        self.taken_pieces.push(captured_piece);
-                    }
-                }
-                Move::EnPassant { .. } => {}
-                Move::Castle { .. } => {}
-                Move::Put { .. } => {}
-            }
-            // Execute move
-            match chess.play(*shakmaty_move) {
-                Ok(new_chess) => {
-                    self.position_history.push(new_chess);
-                    self.move_history.push(*shakmaty_move);
-                    self.history_position_index = None;
-                    Some(*shakmaty_move)
-                }
+        let Some(shakmaty_move) = matching_move else {
+            return None; // not a legal move
+        };
 
-                Err(e) => {
-                    log::error!("Failed to play move {} -> {}: {}", from, to, e);
-                    None
-                }
+        match chess.play(*shakmaty_move) {
+            Ok(new_chess) => {
+                self.position_history.push(new_chess);
+                self.move_history.push(*shakmaty_move);
+                Some(*shakmaty_move)
             }
-        } else {
-            // move not found
-            None
+
+            Err(e) => {
+                log::error!("Failed to play move {} -> {}: {}", from, to, e);
+                None
+            }
         }
     }
 
-    /// Gets a read-only reference to the current position, or None if history is empty
-    /// If navigating history, returns the position at history_position_index.
-    pub fn current_position(&self) -> Option<&Chess> {
-        if let Some(index) = self.history_position_index {
-            self.position_history.get(index)
-        } else {
-            self.position_history.last()
-        }
+    pub fn undo_move(&mut self) {
+        self.position_history.pop();
+        self.move_history.pop();
     }
 
     /// Get piece type at a coordinate (handles flipped board)
@@ -113,7 +105,7 @@ impl Board {
         piece.map(|p| p.color)
     }
 
-    pub fn get_legal_moves(&self, square: &Square) -> Vec<Square> {
+    pub fn legal_moves(&self, square: &Square) -> Vec<Square> {
         self.position_ref()
             .clone()
             .legal_moves()
@@ -137,6 +129,29 @@ impl Board {
         let last_move_to = Some(last_move.to());
 
         (last_move_from, last_move_to)
+    }
+
+    pub fn uci_to_san(&self, uci_str: &str) -> Option<String> {
+        let uci: UciMove = uci_str.parse().ok()?;
+
+        let Some(pos) = self.current_position() else {
+            return None;
+        };
+        let m = uci.to_move(pos).ok()?;
+        let san = SanPlus::from_move(pos.clone(), m);
+
+        Some(san.to_string())
+    }
+
+    pub fn move_to_sanplus(&self, move_index: usize) -> Option<SanPlus> {
+        if move_index >= self.move_history.len() || move_index >= self.position_history.len() {
+            return None;
+        }
+
+        let pos = self.position_history.get(move_index)?;
+        let m = self.move_history.get(move_index)?;
+
+        Some(SanPlus::from_move(pos.clone(), *m))
     }
 
     pub fn move_to_san(&self, move_index: usize) -> String {

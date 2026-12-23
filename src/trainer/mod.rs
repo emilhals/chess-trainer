@@ -5,12 +5,13 @@ use shakmaty::Color;
 use crate::{
     app::player::PlayerData,
     state::trainer_state::{
+        MoveFeedback,
         TrainerMode::{self},
         TrainerState,
     },
     trainer::{
         board::Board,
-        openings::{Line, Openings},
+        openings::{Line, Opening, Openings},
         ui::UI,
     },
 };
@@ -26,7 +27,6 @@ pub struct Trainer {
     pub openings: Openings,
     pub state: TrainerState,
     pub ui: UI,
-    pub player_turn: Color,
 }
 
 impl Trainer {
@@ -36,13 +36,11 @@ impl Trainer {
             openings,
             state: TrainerState::default(),
             ui: UI::default(),
-            player_turn: Color::White,
         }
     }
 
-    // Updates board and trainer state for when the player is black
     pub fn prepare_black_player(&mut self, bot_move_delay: u64) {
-        self.board.player_turn = Color::Black;
+        self.state.mode.selected_color = Color::Black;
         self.board.is_flipped = true;
         self.state.bot_should_move = true;
 
@@ -54,6 +52,11 @@ impl Trainer {
 
         self.openings
             .get_line(opening_name, self.state.current_line_index)
+    }
+
+    pub fn current_opening(&self) -> Option<&Opening> {
+        let name = self.state.current_opening_name.as_deref()?;
+        self.openings.get_opening(name)
     }
 
     pub fn current_instruction(&self) -> (String, String) {
@@ -151,11 +154,34 @@ impl Trainer {
             || self.is_completed()
     }
 
-    pub fn move_progression(&self) -> usize {
-        let Some(line) = self.current_line() else {
-            return 0;
-        };
+    pub fn is_player_turn(&self) -> bool {
+        self.current_opening().is_some_and(|opening| {
+            !self.is_completed() && self.board.side_to_move() == opening.player_color()
+        })
+    }
 
-        (self.state.current_move_index * 100) / line.len()
+    pub fn wrong_move(&self) -> bool {
+        matches!(self.state.move_feedback, Some(MoveFeedback::Incorrect(_)))
+    }
+
+    pub fn current_move_san(&self) -> Option<String> {
+        if !self.is_player_turn() {
+            return None;
+        }
+
+        let line = self.current_line()?;
+        let uci = line.move_uci(self.state.current_move_index);
+        self.board.uci_to_san(uci)
+    }
+
+    pub fn bot_color(&self) -> Color {
+        self.state.mode.selected_color.other()
+    }
+
+    pub fn progress(&self) -> Option<(usize, usize)> {
+        let player = self.current_opening()?.player_color();
+        let line = self.current_line()?;
+
+        Some(line.player_progress(player, self.state.current_move_index))
     }
 }
