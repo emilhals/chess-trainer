@@ -11,14 +11,14 @@ use crate::{
     state::{click_regions::ClickRegions, popup_state::Popups, ui_state::Views},
     ui::{
         popup::{confirmation::render_confirmation_popup, settings::render_settings_menu},
-        views::{menu::main_menu::render_menu_ui, trainer::render_trainer_ui},
+        views::{menu, trainer::render_trainer_ui},
     },
 };
 pub fn render(app: &mut App, frame: &mut Frame<'_>, regions: &mut ClickRegions) {
     let area = frame.area();
 
     match app.ui_state.current_view {
-        Views::Menu => render_menu_ui(app, frame, area, regions),
+        Views::Menu => menu::render(app, frame, area, regions),
         Views::Trainer => render_trainer_ui(app, frame, area, regions),
     }
 
