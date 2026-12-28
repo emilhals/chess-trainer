@@ -3,13 +3,13 @@ use web_time::Instant;
 
 use shakmaty::{Color, san::SanPlus};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrainerMode {
     Learn,
     Drill,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HintLevel {
     Low,
     Solve,
@@ -33,7 +33,7 @@ impl fmt::Display for TrainerMode {
     }
 }
 
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 pub struct TrainerModeState {
     pub selected_color: Color,
     pub selected_mode: TrainerMode,
@@ -46,16 +46,6 @@ impl Default for TrainerModeState {
             selected_color: Color::White,
             selected_mode: TrainerMode::Learn,
             hint_level: HintLevel::Low,
-        }
-    }
-}
-
-impl Clone for TrainerModeState {
-    fn clone(&self) -> Self {
-        Self {
-            selected_color: self.selected_color,
-            selected_mode: self.selected_mode,
-            hint_level: self.hint_level,
         }
     }
 }
@@ -90,7 +80,7 @@ pub enum MoveFeedback {
     },
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct TrainerState {
     pub mode: TrainerModeState,
 
@@ -121,32 +111,6 @@ pub struct TrainerState {
     pub undo_move_at: Option<Instant>,
 
     pub next_line_at: Option<Instant>,
-}
-
-impl Clone for TrainerState {
-    fn clone(&self) -> Self {
-        Self {
-            mode: self.mode.clone(),
-
-            current_opening_name: self.current_opening_name.clone(),
-            current_line_index: self.current_line_index,
-            current_move_index: self.current_move_index,
-            current_instruction_index: self.current_instruction_index,
-
-            correct_move: self.correct_move,
-            made_wrong_move: false,
-
-            move_feedback: None,
-            wrong_moves: 0,
-            current_streak: 0,
-
-            bot_should_move: self.bot_should_move,
-
-            bot_move_at: self.bot_move_at,
-            undo_move_at: self.undo_move_at,
-            next_line_at: self.next_line_at,
-        }
-    }
 }
 
 impl TrainerState {
