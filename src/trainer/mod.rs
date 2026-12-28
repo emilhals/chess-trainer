@@ -1,3 +1,4 @@
+use rand::RngExt;
 use web_time::{Duration, Instant};
 
 use shakmaty::Color;
@@ -37,6 +38,10 @@ impl Trainer {
             state: TrainerState::default(),
             ui: UI::default(),
         }
+    }
+
+    pub fn start(&mut self, line_index: usize) {
+        self.state.current_line_index = line_index;
     }
 
     pub fn prepare_black_player(&mut self, bot_move_delay: u64) {
@@ -126,6 +131,21 @@ impl Trainer {
 
         self.state.made_wrong_move = false;
         self.state.wrong_moves = 0;
+    }
+
+    pub fn random_line(&mut self, opening_index: usize, previous: Option<usize>) -> Option<usize> {
+        let (_, opening) = self.openings.get_opening_by_index(opening_index)?;
+        let count = opening.lines.len();
+        match count {
+            0 => None,
+            1 => Some(0),
+            _ => loop {
+                let i = rand::rng().random_range(0..count);
+                if Some(i) != previous {
+                    break Some(i);
+                }
+            },
+        }
     }
 
     pub fn replay_line(&mut self) {

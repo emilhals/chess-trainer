@@ -28,7 +28,7 @@ pub fn render_top(
         Span::styled("  •  ", Style::default().add_modifier(Modifier::DIM)),
         Span::styled(formatted_name, Style::default()),
         Span::styled("  •  ", Style::default().add_modifier(Modifier::DIM)),
-        Span::styled(format!("Line #{current_line}"), Style::default()),
+        Span::styled(format!("Line #{}", current_line + 1), Style::default()),
     ]);
 
     frame.render_widget(line, left);

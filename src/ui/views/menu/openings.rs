@@ -1,94 +1,288 @@
 use ratatui::{
     Frame,
-    layout::{Constraint, Direction, Layout, Rect},
-    style::Style,
-    widgets::{Block, BorderType, Paragraph},
+    layout::{Constraint, Layout, Rect, Spacing},
+    style::{Color, Modifier, Style, Stylize},
+    symbols::merge::MergeStrategy,
+    text::{Line, Span},
+    widgets::{Block, Borders, List, ListState, Padding, Paragraph},
 };
-use shakmaty::Color as ShakmatyColor;
 
 use crate::{
-    app::App,
-    constants::{BLACK_PLAYER_UNICODE, WHITE_PLAYER_UNICODE},
-    state::trainer_state::TrainerMode,
+    app::player::PlayerData,
+    state::{
+        click_regions::{ClickRegions, ClickTarget},
+        trainer_state::TrainerMode,
+    },
     trainer::openings::{Opening, Openings},
+    ui::components::line_gauge::line_gauge,
 };
 
-#[derive(Clone, Copy, Default)]
-pub struct CardState {
-    pub selected: bool,
-    pub focused: bool,
-    pub hovered: bool,
+#[derive(Debug, Clone, Copy)]
+pub struct OpeningsView<'a> {
+    pub player_data: &'a PlayerData,
+    pub openings: &'a Openings,
+    pub mode: TrainerMode,
+    pub start_line: Option<usize>,
 }
 
-pub fn render_opening_card(
-    frame: &mut Frame<'_>,
-    app: &App,
+pub fn render_openings(
+    frame: &mut Frame,
     area: Rect,
-    name: &str,
-    opening: &Opening,
-    state: CardState,
+    regions: &mut ClickRegions,
+    list_state: &mut ListState,
+    openings_view: OpeningsView,
 ) {
-    let [area] = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Length(7)].as_ref())
+    let [list_area, details_area] = Layout::horizontal([Constraint::Max(64), Constraint::Fill(1)])
+        .spacing(Spacing::Overlap(1))
         .areas(area);
 
-    let (border_style, text_style) = card_box_style(state.selected, state.focused, state.hovered);
+    let list_block = Block::new()
+        .borders(Borders::TOP | Borders::RIGHT | Borders::BOTTOM)
+        .border_style(Style::new().add_modifier(Modifier::DIM))
+        .merge_borders(ratatui::symbols::merge::MergeStrategy::Exact)
+        .padding(Padding::new(3, 3, 1, 0));
+    let details_block = Block::new()
+        .borders(Borders::TOP | Borders::BOTTOM)
+        .border_style(Style::new().add_modifier(Modifier::DIM))
+        .merge_borders(MergeStrategy::Exact)
+        .padding(Padding::new(4, 3, 1, 0));
 
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(border_style);
-    frame.render_widget(block, area);
+    let list_inner = list_block.inner(list_area);
+    let details_inner = details_block.inner(details_area);
+    frame.render_widget(list_block, list_area);
+    frame.render_widget(details_block, details_area);
 
-    let [_, name_area, info_area, player_area] = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(2), // Top padding
-            Constraint::Length(1), // Opening name + padding
-            Constraint::Length(1), // Completed lines / Highest streak
-            Constraint::Length(1), // Player color
-        ])
-        .areas(area);
-
-    let name_paragraph = Paragraph::new(Openings::format_name(name))
-        .centered()
-        .style(text_style);
-    frame.render_widget(name_paragraph, name_area);
-
-    let info = match app.trainer.state.mode.selected_mode {
-        TrainerMode::Learn => format!(
-            "{}/{} lines completed",
-            app.player_data.completed_lines(name),
-            opening.lines.len()
-        ),
-        TrainerMode::Drill => format!("Best streak: {}", app.player_data.best_streak(name)),
-    };
-    frame.render_widget(Paragraph::new(info).centered().style(text_style), info_area);
-
-    let player = match opening.player_color() {
-        ShakmatyColor::White => format!("White {WHITE_PLAYER_UNICODE}"),
-        ShakmatyColor::Black => format!("Black {BLACK_PLAYER_UNICODE}"),
-    };
-    frame.render_widget(
-        Paragraph::new(format!("Playing: {player}"))
-            .centered()
-            .style(text_style),
-        player_area,
-    );
+    render_list(frame, list_inner, list_state, regions, openings_view);
+    render_details(frame, details_inner, list_state, openings_view);
 }
 
-fn card_box_style(selected: bool, focused: bool, hovered: bool) -> (Style, Style) {
-    let border = Style::default();
-    let text = Style::default();
+fn render_list(
+    frame: &mut Frame,
+    area: Rect,
+    state: &mut ListState,
+    regions: &mut ClickRegions,
+    openings_view: OpeningsView,
+) {
+    let [label_area, list_area] = Layout::vertical([Constraint::Length(1), Constraint::Min(0)])
+        .spacing(1)
+        .areas(area);
+    frame.render_widget(
+        Paragraph::new("OPENINGS").add_modifier(Modifier::DIM),
+        label_area,
+    );
 
-    match (selected, focused, hovered) {
-        // Card is selected while Openings is focused
-        (true, true, _) => (border.magenta(), text.bold()),
-        // Selected card, focus is on Mode Picker
-        (true, false, true) => (border.white(), text.bold()),
-        (true, false, false) => (border.gray(), text.bold()),
-        // Not selected
-        (false, _, true) => (border.gray(), text.gray()),
-        (false, _, false) => (border.dark_gray(), text.dark_gray()),
+    let OpeningsView {
+        openings,
+        player_data,
+        ..
+    } = openings_view;
+
+    let mut items = vec![];
+    for (opening_name, opening) in openings.get_openings() {
+        items.push(item_line(opening, opening_name, player_data));
     }
+
+    let list = List::new(items)
+        .style(Color::White)
+        .highlight_style(Style::new().on_gray().black())
+        .scroll_padding(1);
+    frame.render_stateful_widget(list, list_area, state);
+
+    // Get the area for each opening and assign to `ClickRegions`
+    let offset = state.offset();
+    for (row, (index, _)) in openings
+        .get_openings()
+        .enumerate()
+        .skip(offset)
+        .take(list_area.height as usize)
+        .enumerate()
+    {
+        let rect = Rect::new(list_area.x, list_area.y + row as u16, list_area.width, 1);
+
+        regions.push(rect, ClickTarget::Opening(index));
+    }
+}
+
+fn render_details(frame: &mut Frame, area: Rect, state: &ListState, openings_view: OpeningsView) {
+    let OpeningsView {
+        player_data,
+        openings,
+        mode,
+        start_line,
+    } = openings_view;
+
+    let Some((opening_name, opening)) = state
+        .selected()
+        .and_then(|i| openings.get_opening_by_index(i))
+    else {
+        return;
+    };
+
+    let list_height = opening.lines.len() as u16 + 1;
+    let [label_area, stats_area, list_area, proceed_area] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(2),
+        Constraint::Length(list_height),
+        Constraint::Length(3),
+    ])
+    .spacing(1)
+    .areas(area);
+
+    let formatted_name = Openings::format_name(opening_name);
+    frame.render_widget(
+        Paragraph::new(formatted_name.to_uppercase()).add_modifier(Modifier::DIM),
+        label_area,
+    );
+
+    stats(frame, stats_area, opening, opening_name, player_data);
+    line_list(
+        frame,
+        list_area,
+        opening,
+        opening_name,
+        player_data,
+        mode,
+        start_line,
+    );
+
+    proceed(frame, proceed_area, mode, start_line);
+}
+
+fn item_line(opening: &Opening, opening_name: &str, player_data: &PlayerData) -> Line<'static> {
+    let formatted_name = Openings::format_name(opening_name);
+    let player = opening.player_color().fold_wb("White", "Black");
+
+    let completed_lines = player_data.completed_lines(opening_name);
+    let total_lines = opening.lines.len();
+
+    let ratio = if total_lines == 0 {
+        0.0
+    } else {
+        completed_lines as f64 / total_lines as f64
+    };
+
+    let mut spans = vec![
+        Span::raw(format!(" {:<24}", formatted_name)),
+        Span::raw(format!("{:<8}", player)),
+    ];
+    spans.extend(line_gauge(ratio, 8, Color::White).spans);
+    spans.push(Span::raw(format!(
+        " {:>2}/{:<2}",
+        completed_lines, total_lines
+    )));
+
+    Line::from(spans)
+}
+
+fn stats(
+    frame: &mut Frame,
+    area: Rect,
+    opening: &Opening,
+    opening_name: &str,
+    player_data: &PlayerData,
+) {
+    let [learn_area, drill_area] = Layout::vertical([Constraint::Length(1); 2]).areas(area);
+
+    let [label_area, progress_area] =
+        Layout::horizontal([Constraint::Length(9), Constraint::Fill(1)])
+            .spacing(2)
+            .areas(learn_area);
+    frame.render_widget(
+        Paragraph::new("Completed").add_modifier(Modifier::DIM),
+        label_area,
+    );
+
+    let [gauge_area, label_area] =
+        Layout::horizontal([Constraint::Length(20), Constraint::Length(7)])
+            .spacing(2)
+            .areas(progress_area);
+
+    let completed_lines = player_data.completed_lines(opening_name);
+    let total_lines = opening.lines.len();
+    let ratio = if total_lines == 0 {
+        0.0
+    } else {
+        completed_lines as f64 / total_lines as f64
+    };
+
+    frame.render_widget(
+        line_gauge(ratio, gauge_area.width, Color::White),
+        gauge_area,
+    );
+    frame.render_widget(
+        Paragraph::new(format!("{}/{}", completed_lines, total_lines)),
+        label_area,
+    );
+
+    let best_streak = player_data.best_streak(opening_name);
+    let [label_area, streak_area] =
+        Layout::horizontal([Constraint::Length(12), Constraint::Fill(1)])
+            .spacing(2)
+            .areas(drill_area);
+    frame.render_widget(
+        Paragraph::new("Drill streak").add_modifier(Modifier::DIM),
+        label_area,
+    );
+    frame.render_widget(Paragraph::new(format!("best {best_streak}")), streak_area);
+}
+
+fn line_list(
+    frame: &mut Frame,
+    area: Rect,
+    opening: &Opening,
+    opening_name: &str,
+    player_data: &PlayerData,
+    mode: TrainerMode,
+    start_line: Option<usize>,
+) {
+    let [label_area, list_area] =
+        Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(area);
+
+    frame.render_widget(
+        Paragraph::new("LINES").add_modifier(Modifier::DIM),
+        label_area,
+    );
+
+    let mut items = vec![];
+    for (i, line) in opening.lines.iter().enumerate() {
+        let is_completed = player_data.is_line_completed(opening_name, &line.name);
+        let is_start = start_line == Some(i) && mode == TrainerMode::Learn;
+
+        let (symbol, symbol_style, text_style) = if is_start {
+            ("▶", Style::new().magenta(), Style::default().bold())
+        } else if is_completed {
+            ("✓", Style::new(), Style::new().green())
+        } else {
+            ("", Style::new(), Style::new())
+        };
+
+        let mut spans = vec![
+            Span::styled(format!("{:<2}", symbol), symbol_style),
+            Span::styled(format!(" Line {}", i + 1), text_style),
+        ];
+
+        if is_start && mode == TrainerMode::Learn {
+            spans.push(Span::styled(" next", Style::default().dim()));
+        }
+
+        items.push(Line::from(spans));
+    }
+
+    let list = List::new(items)
+        .style(Color::White)
+        .highlight_style(Style::new().on_gray().black())
+        .scroll_padding(1);
+
+    frame.render_widget(list, list_area);
+}
+
+fn proceed(frame: &mut Frame, area: Rect, mode: TrainerMode, start_line: Option<usize>) {
+    let action = match (mode, start_line) {
+        (TrainerMode::Learn, Some(i)) => format!("learn line {}", i + 1),
+        (TrainerMode::Learn, None) => "this opening has no lines".to_string(),
+        (TrainerMode::Drill, _) => "play random lines from this opening".to_string(),
+    };
+    let line = Line::from(vec![Span::raw("enter ").bold(), Span::raw(action).dim()]);
+
+    frame.render_widget(Paragraph::new(line), area);
 }

@@ -1,37 +1,59 @@
 use crate::{
-    app::App, handlers::handler::fallback_key_handler, input::Key, state::menu_state::MenuFocus,
+    app::App, handlers::handler::fallback_key_handler, input::Key,
+    state::trainer_state::TrainerMode,
 };
 
 pub fn handle_menu_key(app: &mut App, key: Key) {
-    let num_openings = app.trainer.openings.get_openings().count();
+    let opening_list = &mut app.ui_state.opening_list;
 
-    match (app.ui_state.menu.focus, key) {
-        (MenuFocus::ModeSelector, Key::Left | Key::Right | Key::Char('l') | Key::Char('h')) => {
+    match key {
+        Key::Tab | Key::Char('m') => {
             app.trainer.state.mode.toggle_mode();
         }
-        (MenuFocus::ModeSelector, Key::Up | Key::Down | Key::Char('k') | Key::Char('j')) => {
-            app.ui_state.menu.focus.toggle();
+
+        Key::Up | Key::Char('k') => {
+            opening_list.select_previous();
+            app.ui_state.selected_line = None;
         }
 
-        (MenuFocus::Openings, Key::Up | Key::Down | Key::Char('k') | Key::Char('j')) => {
-            app.ui_state.menu.focus.toggle();
+        Key::Down | Key::Char('j') => {
+            let count = app.trainer.openings.get_openings().count();
+            if count > 0 {
+                let next = app
+                    .ui_state
+                    .opening_list
+                    .selected()
+                    .map_or(0, |i| (i + 1).min(count - 1));
+                app.ui_state.opening_list.select(Some(next));
+                app.ui_state.selected_line = None;
+            }
         }
 
-        (MenuFocus::Openings, Key::Right | Key::Char('l')) => {
-            app.ui_state.menu.select_next_opening(num_openings);
+        Key::Left | Key::Char('h') | Key::Right | Key::Char('l') => {
+            if app.trainer.state.mode.selected_mode == TrainerMode::Drill {
+                return;
+            }
+
+            let (Some(lines), Some(current)) = (app.selected_opening_lines(), app.line_to_start())
+            else {
+                return;
+            };
+
+            let target = match key {
+                Key::Left | Key::Char('h') => current.saturating_sub(1),
+                _ => (current + 1).min(lines.count - 1),
+            };
+            app.ui_state.selected_line = Some(target);
         }
 
-        (MenuFocus::Openings, Key::Left | Key::Char('h')) => {
-            app.ui_state.menu.select_previous_opening(num_openings);
+        Key::Enter | Key::Char(' ') => {
+            let Some(selected_opening) = opening_list.selected() else {
+                return;
+            };
+
+            app.start_trainer(selected_opening);
         }
 
-        (MenuFocus::Openings, Key::Enter | Key::Char(' ')) => {
-            app.start_trainer(app.ui_state.menu.selected_opening_index);
-        }
-
-        (_, Key::Char('m')) => {
-            app.trainer.state.mode.toggle_mode();
-        }
         _ => fallback_key_handler(app, key),
     }
 }
