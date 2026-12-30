@@ -6,6 +6,7 @@ use std::cmp;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Margin, Rect, Spacing::Overlap},
+    style::{Modifier, Style},
     symbols::merge::MergeStrategy,
     widgets::{Block, Padding},
 };
@@ -50,22 +51,38 @@ pub fn render_trainer_ui(
     .spacing(Overlap(1))
     .areas(area);
 
-    let area_block = Block::bordered();
+    let border_style = Style::new().add_modifier(Modifier::DIM);
 
-    let top_block = Block::bordered().merge_borders(MergeStrategy::Exact);
-    let bottom_block = Block::bordered().merge_borders(MergeStrategy::Exact);
+    let area_block = Block::bordered().border_style(border_style);
+    let top_block = Block::bordered()
+        .border_style(border_style)
+        .merge_borders(MergeStrategy::Exact);
+    let bottom_block = Block::bordered()
+        .border_style(border_style)
+        .merge_borders(MergeStrategy::Exact);
     let sidebar_block = Block::bordered()
+        .border_style(border_style)
         .padding(Padding::horizontal(1))
         .merge_borders(MergeStrategy::Exact);
 
+    let total_lines = app
+        .trainer
+        .openings
+        .get_opening(opening_name)
+        .map_or(0, |opening| opening.lines.len());
     panel::render_top(
         frame,
         top_block.inner(top),
         opening_name,
         app.trainer.state.current_line_index,
+        total_lines,
         &app.trainer.state.mode.selected_mode.to_string(),
     );
-    panel::render_bottom(frame, bottom_block.inner(bottom));
+    panel::render_bottom(
+        frame,
+        bottom_block.inner(bottom),
+        app.trainer.is_completed(),
+    );
 
     // +1: the divider column is counted in both column widths.
     let total_width = main.width + 1;

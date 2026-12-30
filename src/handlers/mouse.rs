@@ -2,7 +2,7 @@ use crate::{
     app::{App, AppResult},
     handlers::trainer::handle_trainer_mouse,
     input::{MouseInput, MouseInputKind},
-    state::{click_regions::ClickTarget, menu_state::MenuFocus, ui_state::Views},
+    state::{click_regions::ClickTarget, ui_state::Views},
 };
 
 pub fn handle_mouse_events(app: &mut App, mouse: MouseInput) -> AppResult<()> {
@@ -33,16 +33,12 @@ pub fn handle_mouse_events(app: &mut App, mouse: MouseInput) -> AppResult<()> {
 
 fn handle_menu_mouse(app: &mut App, target: Option<ClickTarget>) {
     match target {
-        Some(ClickTarget::OpeningCard(i)) => {
-            let num_openings = app.trainer.openings.get_openings().count();
-            let menu = &mut app.ui_state.menu;
+        Some(ClickTarget::Opening(i)) => {
+            let opening_list = &mut app.ui_state.opening_list;
 
-            menu.set_focus(MenuFocus::Openings);
-            menu.select_opening(i, num_openings);
-            app.start_trainer(i);
+            opening_list.select(Some(i));
         }
         Some(ClickTarget::ModeOption(mode)) => {
-            app.ui_state.menu.set_focus(MenuFocus::ModeSelector);
             app.trainer.state.mode.set_mode(mode);
         }
         _ => {}

@@ -2,17 +2,15 @@ use ratatui::layout::{Position, Rect};
 
 use crate::{app::coord::Coord, state::trainer_state::TrainerMode};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClickTarget {
     Square(Coord),
 
     ModeOption(TrainerMode),
-    OpeningCard(usize),
-    OpeningPrev,
-    OpeningNext,
+    Opening(usize),
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct ClickRegions {
     regions: Vec<(Rect, ClickTarget)>,
 }

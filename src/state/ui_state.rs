@@ -1,6 +1,7 @@
+use ratatui::widgets::ListState;
+
 use crate::state::{
     click_regions::{ClickRegions, ClickTarget},
-    menu_state::MenuState,
     popup_state::{ConfirmationAction, PopupState, Popups},
 };
 
@@ -11,17 +12,33 @@ pub enum Views {
     Trainer,
 }
 
-#[derive(Default)]
 pub struct UIState {
     pub current_view: Views,
 
-    pub menu: MenuState,
+    pub opening_list: ListState,
+    pub selected_line: Option<usize>,
+
     pub popup: PopupState,
     pub confirmation_action: Option<ConfirmationAction>,
 
     pub regions: ClickRegions,
     pub hovered: Option<ClickTarget>,
     pub mouse_disabled: bool,
+}
+
+impl Default for UIState {
+    fn default() -> Self {
+        Self {
+            current_view: Views::default(),
+            opening_list: ListState::default().with_selected(Some(0)),
+            selected_line: None,
+            popup: PopupState::default(),
+            confirmation_action: None,
+            regions: ClickRegions::default(),
+            hovered: None,
+            mouse_disabled: false,
+        }
+    }
 }
 
 impl UIState {
