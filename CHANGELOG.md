@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0](https://github.com/emilhals/chess-trainer/compare/chess-trainer-v0.12.0...chess-trainer-v0.13.0) - 2026-12-30
+
+### Added
+
+- *(ui)* add footer to Trainer view and dim borders
+
+### Fixed
+
+- *(handlers)* toggle mode should only be in menu view and "q" brings user to menu instead of closing app
+
+### Other
+
+- *(state)* simplify opening click targets
+- *(state)* clean up trainer state trait implementations
+- *(ui)* move opening_card.rs to openings.rs
+- *(ui)* move menu render entrypoint from menu/main_menu.rs to menu/mod.rs
+
 ## [0.12.0](https://github.com/emilhals/chess-trainer/compare/chess-trainer-v0.11.0...chess-trainer-v0.12.0) - 2026-12-23
 
 ### Added
